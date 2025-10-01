@@ -8,8 +8,18 @@ import {
 interface RBSheetProps {
   /**
    * The height of bottom sheet.
+   * Used as fallback when `snapPoints` is not provided.
    */
   height?: number;
+
+  /**
+   * Array of snap points for the bottom sheet.
+   * Accepts either percentages (e.g. "50%") or absolute numbers in px.
+   * Example: snapPoints={['20%', '50%', '90%']} or snapPoints={[200, 400, 600]}
+   *
+   * If not provided, the sheet will use `height` for a single snap point.
+   */
+  snapPoints?: (string | number)[];
 
   /**
    * Duration of the animation when opening bottom sheet.
@@ -94,7 +104,7 @@ interface RBSheetProps {
   onClose?: () => void;
 
   /**
-   * Your own compoent.
+   * Your own component.
    */
   children?: React.ReactNode;
 }
@@ -102,8 +112,11 @@ interface RBSheetProps {
 interface RBSheetRef {
   /**
    * The method to open bottom sheet.
+   * You can specify which snap point index to open.
+   *
+   * Example: ref.current.open(1) // opens at snapPoints[1]
    */
-  open: () => void;
+  open: (index?: number) => void;
 
   /**
    * The method to close bottom sheet.

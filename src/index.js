@@ -1,5 +1,11 @@
 // Importing necessary packages and components
-import React, {useState, useRef, forwardRef, useImperativeHandle} from 'react';
+import React, {
+  useState,
+  useRef,
+  forwardRef,
+  useImperativeHandle,
+  useEffect,
+} from 'react';
 import {
   Animated,
   PanResponder,
@@ -8,14 +14,19 @@ import {
   KeyboardAvoidingView,
   Platform,
   View,
+  Dimensions,
 } from 'react-native';
 import styles from './style';
+
+// Get device screen height (for % based snap points)
+const {height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 // Creating the RBSheet component
 const RBSheet = forwardRef((props, ref) => {
   // Props destructuring
   const {
     height = 260,
+    snapPoints = null, // NEW: array of snap points
     openDuration = 300,
     closeDuration = 200,
     closeOnPressMask = true,
@@ -36,11 +47,28 @@ const RBSheet = forwardRef((props, ref) => {
 
   // Using useRef hook to reference animated values
   const animatedHeight = useRef(new Animated.Value(0)).current;
-  const pan = useRef(new Animated.ValueXY()).current;
+  const pan = useRef(new Animated.Value(0)).current; // NEW: single value for vertical drag
+
+  // Helper: convert snapPoints (percentages or numbers) into pixels
+  const normalizedSnapPoints = snapPoints
+    ? snapPoints.map(p =>
+        typeof p === 'string' && p.includes('%')
+          ? (parseFloat(p) / 100) * SCREEN_HEIGHT
+          : Number(p),
+      )
+    : [height]; // fallback to single height
+
+  const maxSnapPoint = Math.max(...normalizedSnapPoints);
+
+  // Keep track of current snap index
+  const currentSnapIndex = useRef(normalizedSnapPoints.length - 1);
 
   // Exposing component methods to parent via useImperativeHandle hook
   useImperativeHandle(ref, () => ({
-    open: () => handleSetVisible(true),
+    open: (index = normalizedSnapPoints.length - 1) => {
+      currentSnapIndex.current = index;
+      handleSetVisible(true, normalizedSnapPoints[index]);
+    },
     close: () => handleSetVisible(false),
   }));
 
@@ -50,31 +78,43 @@ const RBSheet = forwardRef((props, ref) => {
       // Respond only if draggable is true
       onStartShouldSetPanResponder: () => draggable,
 
-      // Respond only if draggable, dragOnContent is true, and vertical movement is positive
+      // Respond if draggable and dragging downward or upward
       onMoveShouldSetPanResponder: (e, gestureState) =>
-        draggable && dragOnContent && gestureState.dy > 0,
+        draggable && Math.abs(gestureState.dy) > 2,
 
-      // Update pan.y value on vertical move if gestureState.dy is positive
+      // Update pan value (drag sheet with finger)
       onPanResponderMove: (e, gestureState) => {
-        gestureState.dy > 0 &&
-          Animated.event([null, {dy: pan.y}], {useNativeDriver})(
-            e,
-            gestureState,
-          );
+        const newHeight =
+          normalizedSnapPoints[currentSnapIndex.current] - gestureState.dy;
+
+        // Prevent dragging beyond screen or below 0
+        if (newHeight >= 0 && newHeight <= maxSnapPoint) {
+          pan.setValue(newHeight);
+        }
       },
 
-      // Handle when the user has released the touche
+      // Handle when the user releases finger
       onPanResponderRelease: (e, gestureState) => {
-        // Close modal if swipe down distance is more than 100
-        if (gestureState.dy > 100) {
-          handleSetVisible(false);
-        } else {
-          // Reset pan to original position on release
-          Animated.spring(pan, {
-            toValue: {x: 0, y: 0},
-            useNativeDriver,
-          }).start();
-        }
+        const releaseHeight =
+          normalizedSnapPoints[currentSnapIndex.current] - gestureState.dy;
+
+        // Find closest snap point
+        let closest = normalizedSnapPoints[0];
+        let closestIndex = 0;
+        normalizedSnapPoints.forEach((p, i) => {
+          if (Math.abs(p - releaseHeight) < Math.abs(closest - releaseHeight)) {
+            closest = p;
+            closestIndex = i;
+          }
+        });
+
+        currentSnapIndex.current = closestIndex;
+
+        // Animate to closest snap point
+        Animated.spring(pan, {
+          toValue: closest,
+          useNativeDriver: false,
+        }).start();
       },
     });
   };
@@ -83,33 +123,24 @@ const RBSheet = forwardRef((props, ref) => {
   const panResponder = useRef(createPanResponder()).current;
 
   // Function to handle the visibility of the modal
-  const handleSetVisible = visible => {
+  const handleSetVisible = (visible, toValue = height) => {
     if (visible) {
-      setModalVisible(visible);
-      // Call onOpen callback if provided
-      if (typeof onOpen === 'function') {
-        onOpen();
-      }
-      // Animate height on open
-      Animated.timing(animatedHeight, {
-        useNativeDriver,
-        toValue: height,
+      setModalVisible(true);
+      if (typeof onOpen === 'function') onOpen();
+
+      Animated.timing(pan, {
+        toValue,
         duration: openDuration,
+        useNativeDriver: false,
       }).start();
     } else {
-      // Animate height on close
-      Animated.timing(animatedHeight, {
-        useNativeDriver,
+      Animated.timing(pan, {
         toValue: 0,
         duration: closeDuration,
+        useNativeDriver: false,
       }).start(() => {
-        setModalVisible(visible);
-        // Reset pan value
-        pan.setValue({x: 0, y: 0});
-        // Call onClose callback if provided
-        if (typeof onClose === 'function') {
-          onClose();
-        }
+        setModalVisible(false);
+        if (typeof onClose === 'function') onClose();
       });
     }
   };
@@ -120,7 +151,7 @@ const RBSheet = forwardRef((props, ref) => {
       testID="Modal"
       transparent
       visible={modalVisible}
-      onRequestClose={closeOnPressBack ? () => handleSetVisible(false) : null} // Close on hardware button press (Android) if enabled
+      onRequestClose={closeOnPressBack ? () => handleSetVisible(false) : null}
       {...customModalProps}>
       <KeyboardAvoidingView
         testID="KeyboardAvoidingView"
@@ -131,21 +162,20 @@ const RBSheet = forwardRef((props, ref) => {
           testID="TouchableOpacity"
           style={styles.mask}
           activeOpacity={1}
-          onPress={closeOnPressMask ? () => handleSetVisible(false) : null} // Close on mask press if enabled
+          onPress={closeOnPressMask ? () => handleSetVisible(false) : null}
         />
         <Animated.View
           testID="AnimatedView"
-          {...(dragOnContent && panResponder.panHandlers)} // Attach pan handlers to content if dragOnContent is true
+          {...(dragOnContent && panResponder.panHandlers)}
           style={[
             styles.container,
-            {transform: pan.getTranslateTransform()},
-            {height: animatedHeight},
+            {height: pan}, // height follows pan value
             customStyles.container,
           ]}>
-          {draggable && ( // Show draggable icon if set it to true
+          {draggable && (
             <View
               testID="DraggableView"
-              {...(!dragOnContent && panResponder.panHandlers)} // Attach pan handlers to draggable icon if dragOnContent is false
+              {...(!dragOnContent && panResponder.panHandlers)}
               style={styles.draggableContainer}>
               <View
                 testID="DraggableIcon"

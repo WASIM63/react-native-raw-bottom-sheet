@@ -64,6 +64,7 @@ export default function Example() {
       />
       <RBSheet
         ref={refRBSheet}
+        snapPoints={['20%', '40%', '90%']}
         useNativeDriver={true}
         customStyles={{
           wrapper: {
@@ -111,11 +112,46 @@ const renderItem = ({item, index}) => {
 };
 ```
 
+#### Bottom Sheet with snap points
+
+```jsx
+import React, {useRef} from 'react';
+import {View, Button, Text} from 'react-native';
+import RBSheet from 'react-native-raw-bottom-sheet';
+
+export default function Example() {
+  const refRBSheet = useRef();
+
+  return (
+    <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
+      <Button title="OPEN AT 40%" onPress={() => refRBSheet.current.open(1)} />
+      <Button title="OPEN FULL (90%)" onPress={() => refRBSheet.current.open(2)} />
+
+      <RBSheet
+        ref={refRBSheet}
+        snapPoints={['20%', '40%', '90%']} // 👈 multiple snap points
+        draggable={true}
+        customStyles={{
+          container: {
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+          },
+        }}>
+        <View style={{padding: 20}}>
+          <Text style={{fontSize: 18}}>Hello from snap points 👋</Text>
+        </View>
+      </RBSheet>
+    </View>
+  );
+}
+```
+
 ## Props
 
 | Props                   | Type     | Description                                                                                                                                            | Default  |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | height                  | number   | The height of bottom sheet.                                                                                                                            | 260      |
+| snapPoints              | array    | Array of snap points (`['20%', '50%', '90%']` or `[200, 400, 600]`). Overrides `height`.                                                               | {}       |
 | openDuration            | number   | Duration of the animation when opening bottom sheet.                                                                                                   | 300 (ms) |
 | closeDuration           | number   | Duration of the animation when closing bottom sheet.                                                                                                   | 200 (ms) |
 | closeOnPressMask        | boolean  | Press the outside area (mask) to close bottom sheet.                                                                                                   | true     |
@@ -141,10 +177,13 @@ customStyles: {
 
 ## Methods
 
-| Method Name | Description                       | Usage                        |
-| ----------- | --------------------------------- | ---------------------------- |
-| open        | The method to open bottom sheet.  | `refRBSheet.current.open()`  |
-| close       | The method to close bottom sheet. | `refRBSheet.current.close()` |
+| Method Name | Description                                                                | Usage                        |
+| ----------- | ---------------------------------------------------------------------------| ---------------------------- |
+| open        | The method to open bottom sheet.                                           | `refRBSheet.current.open()`  |
+| close       | The method to close bottom sheet.                                          | `refRBSheet.current.close()` |
+| open        | Opens the bottom sheet at a snap point. Pass index (default = last point). | `refRBSheet.current.open(1)` |
+
+👉 This way, people can use either height (old way) or snapPoints (new way). No breaking changes.
 
 ## CONTRIBUTING
 
