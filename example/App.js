@@ -57,7 +57,12 @@ const App = () => {
       </View>
 
       {/* List Menu */}
-      <RBSheet ref={refStandard} draggable dragOnContent height={330}>
+      <RBSheet
+        snapPoints={['20%', '50%', '80%']}
+        ref={refStandard}
+        draggable
+        dragOnContent
+        height={330}>
         <View style={styles.listContainer}>
           <Text style={styles.listTitle}>Create</Text>
           {data.lists.map(list => (
@@ -75,6 +80,7 @@ const App = () => {
       {/* Grid Menu */}
       <RBSheet
         ref={refScrollable}
+        snapPoints={['20%', '50%', '80%']}
         draggable
         customModalProps={{
           animationType: 'slide',
@@ -110,6 +116,7 @@ const App = () => {
       {/* Date Picker IOS */}
       <RBSheet
         ref={refDatePicker}
+        snapPoints={['20%', '50%', '80%']}
         onOpen={() => console.log('RBSheet is Opened')}
         onClose={() => console.log('RBSheet is Closed')}>
         <View style={styles.dateHeaderContainer}>
@@ -130,7 +137,8 @@ const App = () => {
       {/* TextInput */}
       <RBSheet
         ref={refInput}
-        height={60}
+        snapPoints={['20%', '50%', '80%']}
+        // height={60}
         closeOnPressMask={true}
         closeOnPressBack={true}
         customStyles={{
@@ -155,6 +163,7 @@ const App = () => {
       {/* Alert */}
       <RBSheet
         ref={refMessage}
+        snapPoints={['20%', '50%', '80%']}
         openDuration={150}
         closeDuration={100}
         customStyles={{
